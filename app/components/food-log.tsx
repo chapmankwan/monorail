@@ -7,53 +7,102 @@ import { FoodLogCard } from "@/app/components/food-log-card";
 import { getTodayString } from "@/app/components/daily-navigator/utilities";
 import type { FoodLogEntry } from "@/lib/services/food-log.service";
 
+const mealTypes: FoodLogEntry["mealType"][] = [
+  "Breakfast",
+  "Lunch",
+  "Dinner",
+  "Snack",
+];
+
 export default function FoodLog() {
   const [entries, setEntries] = useState<FoodLogEntry[]>([]);
+  const [selectedDate, setSelectedDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [mealType, setMealType] = useState<FoodLogEntry["mealType"]>("Breakfast");
   const [itemsInput, setItemsInput] = useState("");
   const [caloriesInput, setCaloriesInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
+  const isEditing = editingEntryId !== null;
 
   useEffect(() => {
-    setDate(getTodayString());
+    const today = getTodayString();
+    setSelectedDate(today);
+    setDate(today);
+  }, []);
 
+  useEffect(() => {
+    if (!selectedDate) return;
+
+    let active = true;
     async function fetchFoodLog() {
       setLoading(true);
       try {
-        const res = await fetch("/api/food-log");
+        const res = await fetch(`/api/food-log?date=${selectedDate}`);
         if (!res.ok) throw new Error("Failed to fetch food log");
         const data: FoodLogEntry[] = await res.json();
-        setEntries(data);
+        if (active) setEntries(data);
       } catch {
-        toast.error("Failed to load food log");
+        if (active) toast.error("Failed to load food log");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     fetchFoodLog();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [selectedDate]);
 
   function resetForm() {
-    setDate(getTodayString());
+    setDate(selectedDate);
     setMealType("Breakfast");
     setItemsInput("");
     setCaloriesInput("");
     setNotesInput("");
+    setEditingEntryId(null);
+  }
+
+  function openAddForm() {
+    resetForm();
+    setFormOpen(true);
+  }
+
+  function cancelForm() {
+    resetForm();
+    setFormOpen(false);
+  }
+
+  function editEntry(entry: FoodLogEntry) {
+    setEditingEntryId(entry._id);
+    setDate(new Date(entry.date).toISOString().slice(0, 10));
+    setMealType(entry.mealType);
+    setItemsInput(entry.items.map(item => item.name).join("\n"));
+    setCaloriesInput(entry.calories === null ? "" : String(entry.calories));
+    setNotesInput(entry.notes ?? "");
+    setFormOpen(true);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    const originalItems =
+      entries.find(entry => entry._id === editingEntryId)?.items ?? [];
     const items = itemsInput
       .split("\n")
       .map(name => name.trim())
       .filter(Boolean)
-      .map(name => ({ name }));
+      .map(name => {
+        const existingItem = originalItems.find(item => item.name === name);
+        return existingItem?.quantity
+          ? { name, quantity: existingItem.quantity }
+          : { name };
+      });
 
     if (items.length === 0) {
       toast.error("Add at least one food item");
@@ -68,17 +117,20 @@ export default function FoodLog() {
 
     setSaving(true);
     try {
-      const res = await fetch("/api/food-log", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date,
-          mealType,
-          items,
-          calories,
-          notes: notesInput.trim(),
-        }),
-      });
+      const res = await fetch(
+        isEditing ? `/api/food-log/${editingEntryId}` : "/api/food-log",
+        {
+          method: isEditing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            date,
+            mealType,
+            items,
+            calories,
+            notes: notesInput.trim(),
+          }),
+        }
+      );
 
       if (!res.ok) {
         const error = await res.json().catch(() => null);
@@ -86,16 +138,20 @@ export default function FoodLog() {
       }
 
       const entry: FoodLogEntry = await res.json();
-      setEntries(previous =>
-        [entry, ...previous].sort(
-          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-        )
-      );
-      resetForm();
-      setFormOpen(false);
-      toast.success("Food log entry added");
+      if (date !== selectedDate) {
+        setSelectedDate(date);
+      } else {
+        setEntries(previous =>
+          [entry, ...previous.filter(existing => existing._id !== entry._id)].sort(
+            (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+          )
+        );
+      }
+
+      cancelForm();
+      toast.success(isEditing ? "Food log entry updated" : "Food log entry added");
     } catch (error) {
-      toast.error("Failed to add food log entry", {
+      toast.error("Failed to save food log entry", {
         description: error instanceof Error ? error.message : "Please try again.",
       });
     } finally {
@@ -103,14 +159,35 @@ export default function FoodLog() {
     }
   }
 
+  async function deleteEntry(entry: FoodLogEntry) {
+    if (!window.confirm("Delete this food log entry?")) return;
+
+    setDeletingId(entry._id);
+    try {
+      const res = await fetch(`/api/food-log/${entry._id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const error = await res.json().catch(() => null);
+        throw new Error(error?.error ?? "Failed to delete food log entry");
+      }
+
+      setEntries(previous => previous.filter(item => item._id !== entry._id));
+      if (editingEntryId === entry._id) cancelForm();
+      toast.success("Food log entry deleted");
+    } catch (error) {
+      toast.error("Failed to delete food log entry", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="rounded-xl bg-mono-700 p-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium uppercase text-pale-300">
-          Food Log
-        </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium uppercase text-pale-300">Food Log</p>
         <div className="flex items-center gap-3">
-          {!loading && entries.length > 0 && (
+          {!loading && (
             <span className="text-xs text-pale-500/70">
               {entries.length} {entries.length === 1 ? "entry" : "entries"}
             </span>
@@ -118,13 +195,23 @@ export default function FoodLog() {
           <button
             type="button"
             disabled={saving}
-            onClick={() => setFormOpen(open => !open)}
-            className="text-xs text-mint-500 hover:underline underline-offset-2 cursor-pointer"
+            onClick={formOpen ? cancelForm : openAddForm}
+            className="text-xs text-mint-500 hover:underline underline-offset-2 cursor-pointer disabled:opacity-50"
           >
             {formOpen ? "Cancel" : "Add entry"}
           </button>
         </div>
       </div>
+
+      <label className="flex items-center gap-2 text-xs text-mono-400">
+        Date
+        <input
+          type="date"
+          value={selectedDate}
+          onChange={event => setSelectedDate(event.target.value || getTodayString())}
+          className="rounded border border-mono-500 bg-mono-700 px-2 py-1 text-sm text-mono-100"
+        />
+      </label>
 
       {formOpen && (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 border-b border-mono-600/70 pb-4">
@@ -146,10 +233,7 @@ export default function FoodLog() {
               onChange={event => setMealType(event.target.value as FoodLogEntry["mealType"])}
               className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100"
             >
-              <option>Breakfast</option>
-              <option>Lunch</option>
-              <option>Dinner</option>
-              <option>Snack</option>
+              {mealTypes.map(type => <option key={type}>{type}</option>)}
             </select>
           </label>
 
@@ -193,24 +277,42 @@ export default function FoodLog() {
             disabled={saving}
             className="self-end rounded bg-mint-700 px-3 py-1.5 text-sm text-white hover:bg-mint-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {saving ? "Saving..." : "Save entry"}
+            {saving ? "Saving..." : isEditing ? "Update entry" : "Save entry"}
           </button>
         </form>
       )}
 
       {loading ? (
-        <p className="text-sm text-mono-400 dark:text-mono-500">
-          Loading food log...
-        </p>
+        <p className="text-sm text-mono-400 dark:text-mono-500">Loading food log...</p>
       ) : entries.length === 0 ? (
         <p className="text-sm text-mono-400 dark:text-mono-500">
-          No food log entries found.
+          No food log entries for this day.
         </p>
       ) : (
-        <div className="flex flex-col gap-3">
-          {entries.map(entry => (
-            <FoodLogCard key={entry._id} entry={entry} />
-          ))}
+        <div className="flex flex-col gap-4">
+          {mealTypes.map(type => {
+            const mealEntries = entries.filter(entry => entry.mealType === type);
+            if (mealEntries.length === 0) return null;
+
+            return (
+              <section key={type} className="flex flex-col gap-2">
+                <h3 className="text-xs font-medium uppercase tracking-wide text-mono-400">
+                  {type}
+                </h3>
+                <div className="flex flex-col gap-2">
+                  {mealEntries.map(entry => (
+                    <FoodLogCard
+                      key={entry._id}
+                      entry={entry}
+                      onEdit={() => editEntry(entry)}
+                      onDelete={() => deleteEntry(entry)}
+                      deleting={deletingId === entry._id}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
     </div>

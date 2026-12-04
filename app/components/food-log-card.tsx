@@ -4,24 +4,32 @@ import type { FoodLogEntry } from "@/lib/services/food-log.service";
 
 interface FoodLogCardProps {
   entry: FoodLogEntry;
+  onEdit: () => void;
+  onDelete: () => void;
+  deleting: boolean;
 }
 
-export function FoodLogCard({ entry }: FoodLogCardProps) {
-  const formattedDate = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(entry.date));
-
+export function FoodLogCard({ entry, onEdit, onDelete, deleting }: FoodLogCardProps) {
   return (
     <div className="border-t border-mono-600/70 first:border-t-0 first:pt-0 pt-3">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium text-mono-900 dark:text-mono-100">
-          {entry.mealType}
-        </p>
-        <span className="text-xs text-mono-400 dark:text-mono-500">
-          {formattedDate}
-        </span>
+      <div className="flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`Edit ${entry.mealType} food log entry`}
+          className="text-xs text-mono-400 hover:text-mono-100 cursor-pointer"
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={deleting}
+          aria-label={`Delete ${entry.mealType} food log entry`}
+          className="text-xs text-blush-400 hover:text-blush-300 cursor-pointer disabled:opacity-50"
+        >
+          {deleting ? "Deleting..." : "Delete"}
+        </button>
       </div>
 
       <ul className="mt-2 flex flex-col gap-1">
