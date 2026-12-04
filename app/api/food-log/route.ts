@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
     const dateParam = new URL(req.url).searchParams.get("date");
     const filter: Record<string, unknown> = { userId: session.user.id };
 
-    if (dateParam) {
+    if (dateParam !== null) {
       const date = parseUTCDateParam(dateParam);
       if (!date) {
         return NextResponse.json({ error: "date must use YYYY-MM-DD" }, { status: 400 });
