@@ -21,3 +21,4 @@ export * from "./quick-tasks-card";
 export * from "./quick-task-link";
 export * from "./collection-card";
 export * from "./heatmap-card";
+export * from "./food-log-card";
