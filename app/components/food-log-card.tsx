@@ -10,7 +10,7 @@ interface FoodLogCardProps {
 }
 
 export function FoodLogCard({ entry }: FoodLogCardProps) {
-  const [calories, setCalories] = useState<number | null>(entry.calories ?? null);
+  const [calories, setCalories] = useState<number | null>(entry.calories);
 
   useEffect(() => {
     if (calories === null) {
