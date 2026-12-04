@@ -1,8 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { toast } from "sonner";
-
 import type { FoodLogEntry } from "@/lib/services/food-log.service";
 
 interface FoodLogCardProps {
@@ -10,28 +7,10 @@ interface FoodLogCardProps {
 }
 
 export function FoodLogCard({ entry }: FoodLogCardProps) {
-  const [calories, setCalories] = useState<number | null>(entry.calories);
-
-  useEffect(() => {
-    if (calories === null) {
-      async function fetchCalories() {
-        try {
-          const res = await fetch(`/api/food-log/${entry._id}/calories`);
-          if (!res.ok) throw new Error("Failed to fetch calories");
-          const data = await res.json();
-          setCalories(data.calories);
-        } catch {
-          toast.error("Failed to load calorie information");
-        }
-      }
-
-      fetchCalories();
-    }
-  }, [entry._id, calories]);
-
   const formattedDate = new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   }).format(new Date(entry.date));
 
   return (
@@ -53,9 +32,9 @@ export function FoodLogCard({ entry }: FoodLogCardProps) {
         ))}
       </ul>
 
-      {calories !== null && (
+      {entry.calories !== null && (
         <p className="mt-2 text-xs text-mono-400">
-          {calories} calories
+          {entry.calories} calories
         </p>
       )}
 
