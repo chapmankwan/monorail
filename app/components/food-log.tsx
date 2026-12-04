@@ -1,11 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { FoodLogCard } from "@/app/components/food-log-card";
-import { getTodayString } from "@/app/components/daily-navigator/utilities";
+import { addDays, getTodayString } from "@/app/components/daily-navigator/utilities";
 import type { FoodLogEntry } from "@/lib/services/food-log.service";
+
+interface FoodLogProps {
+  showDayNavigation?: boolean;
+  showHistoryLink?: boolean;
+}
 
 const mealTypes: FoodLogEntry["mealType"][] = [
   "Breakfast",
@@ -14,7 +20,10 @@ const mealTypes: FoodLogEntry["mealType"][] = [
   "Snack",
 ];
 
-export default function FoodLog() {
+export default function FoodLog({
+  showDayNavigation = false,
+  showHistoryLink = false,
+}: FoodLogProps) {
   const [entries, setEntries] = useState<FoodLogEntry[]>([]);
   const [selectedDate, setSelectedDate] = useState("");
   const [loading, setLoading] = useState(true);
@@ -192,6 +201,14 @@ export default function FoodLog() {
               {entries.length} {entries.length === 1 ? "entry" : "entries"}
             </span>
           )}
+          {showHistoryLink && (
+            <Link
+              href="/food-log"
+              className="text-xs text-mono-400 hover:text-mono-100"
+            >
+              Full log
+            </Link>
+          )}
           <button
             type="button"
             disabled={saving}
@@ -203,15 +220,51 @@ export default function FoodLog() {
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-xs text-mono-400">
-        Date
-        <input
-          type="date"
-          value={selectedDate}
-          onChange={event => setSelectedDate(event.target.value || getTodayString())}
-          className="rounded border border-mono-500 bg-mono-700 px-2 py-1 text-sm text-mono-100"
-        />
-      </label>
+      {showDayNavigation ? (
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-label="Previous day"
+            onClick={() => setSelectedDate(addDays(selectedDate, -1))}
+            className="rounded border border-mono-500 px-2 py-1 text-sm text-mono-200 hover:bg-mono-600"
+          >
+            ←
+          </button>
+          <input
+            type="date"
+            aria-label="Selected food log date"
+            value={selectedDate}
+            onChange={event => setSelectedDate(event.target.value || getTodayString())}
+            className="rounded border border-mono-500 bg-mono-700 px-2 py-1 text-sm text-mono-100"
+          />
+          <button
+            type="button"
+            aria-label="Next day"
+            onClick={() => setSelectedDate(addDays(selectedDate, 1))}
+            className="rounded border border-mono-500 px-2 py-1 text-sm text-mono-200 hover:bg-mono-600"
+          >
+            →
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedDate(getTodayString())}
+            disabled={selectedDate === getTodayString()}
+            className="text-xs text-mint-500 hover:underline disabled:opacity-50"
+          >
+            Today
+          </button>
+        </div>
+      ) : (
+        <label className="flex items-center gap-2 text-xs text-mono-400">
+          Date
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={event => setSelectedDate(event.target.value || getTodayString())}
+            className="rounded border border-mono-500 bg-mono-700 px-2 py-1 text-sm text-mono-100"
+          />
+        </label>
+      )}
 
       {formOpen && (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 border-b border-mono-600/70 pb-4">

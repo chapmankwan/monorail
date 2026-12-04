@@ -151,7 +151,7 @@ export default function DashboardPage() {
           />
           <HeatmapCard heatmapData={heatmapData} />
           <OverdueCard tasks={overdue} />
-          <FoodLog />
+          <FoodLog showHistoryLink />
         </div>
 
         {/* Right column */}
