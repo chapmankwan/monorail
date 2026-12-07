@@ -5,8 +5,10 @@ export interface FoodLogEntry {
   _id: string;
   userId?: string;
   date: string;
-  mealType: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  entryType: "meal" | "water";
+  mealType?: "Breakfast" | "Lunch" | "Dinner" | "Snack";
   items: { name: string; quantity?: string }[];
+  waterAmountMl?: number | null;
   calories: number | null;
   caloriesSource: "manual" | "estimated" | "unknown";
   notes?: string;
@@ -20,8 +22,10 @@ export async function getFoodLogEntries(userId: string): Promise<FoodLogEntry[]>
       Array<{
         _id: { toString(): string };
         date: Date;
-        mealType: FoodLogEntry["mealType"];
+        entryType?: FoodLogEntry["entryType"];
+        mealType?: FoodLogEntry["mealType"];
         items: FoodLogEntry["items"];
+        waterAmountMl?: number | null;
         calories?: number | null;
         caloriesSource?: FoodLogEntry["caloriesSource"];
         notes?: string | null;
@@ -31,8 +35,10 @@ export async function getFoodLogEntries(userId: string): Promise<FoodLogEntry[]>
   return entries.map((entry) => ({
     _id: entry._id.toString(),
     date: entry.date.toISOString(),
+    entryType: entry.entryType ?? "meal",
     mealType: entry.mealType,
     items: entry.items,
+    waterAmountMl: entry.waterAmountMl ?? null,
     calories: entry.calories ?? null,
     caloriesSource: entry.caloriesSource ?? "unknown",
     notes: entry.notes ?? undefined,

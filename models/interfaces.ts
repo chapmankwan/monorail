@@ -62,9 +62,11 @@ export interface FoodLogEntry {
   _id: string;
   userId: string;
   date: Date;
-  mealType: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  entryType: "meal" | "water";
+  mealType?: "Breakfast" | "Lunch" | "Dinner" | "Snack";
   items: FoodLogItem[];
-  calories?: number;
+  waterAmountMl?: number | null;
+  calories?: number | null;
   caloriesSource: "manual" | "estimated" | "unknown";
   notes?: string;
   createdAt: Date;

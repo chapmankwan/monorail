@@ -129,6 +129,55 @@ describe("Food Log API", () => {
     expect(data.calories).toBeNull();
   });
 
+  it("creates water entries in milliliters without meal or calorie data", async () => {
+    mocks.create.mockResolvedValue({
+      _id: entryId,
+      entryType: "water",
+      waterAmountMl: 350,
+      items: [],
+      calories: null,
+      caloriesSource: "unknown",
+    });
+
+    const response = await POST(
+      request("http://localhost/api/food-log", "POST", {
+        entryType: "water",
+        date: "2026-12-04",
+        waterAmountMl: 350,
+      })
+    );
+    const data = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user-a",
+        entryType: "water",
+        waterAmountMl: 350,
+        items: [],
+        calories: null,
+        caloriesSource: "unknown",
+      })
+    );
+    expect(data.waterAmountMl).toBe(350);
+  });
+
+  it.each([0, 250.5, "250"])(
+    "rejects invalid water amounts: %j",
+    async waterAmountMl => {
+      const response = await POST(
+        request("http://localhost/api/food-log", "POST", {
+          entryType: "water",
+          date: "2026-12-04",
+          waterAmountMl,
+        })
+      );
+
+      expect(response.status).toBe(400);
+      expect(mocks.create).not.toHaveBeenCalled();
+    }
+  );
+
   it.each([
     ["invalid meal", { date: "2026-12-04", mealType: "Brunch", items: [{ name: "Toast" }] }],
     ["negative calories", { date: "2026-12-04", mealType: "Breakfast", items: [{ name: "Toast" }], calories: -1 }],
@@ -161,6 +210,38 @@ describe("Food Log API", () => {
     expect(mocks.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: entryId, userId: "user-a" },
       { $set: { calories: null, caloriesSource: "unknown" } },
+      { new: true, runValidators: true }
+    );
+  });
+
+  it("updates water amounts without attaching meal or calorie fields", async () => {
+    mocks.findOneAndUpdate.mockResolvedValue({
+      _id: entryId,
+      entryType: "water",
+      waterAmountMl: 500,
+    });
+
+    const response = await PATCH(
+      request(`http://localhost/api/food-log/${entryId}`, "PATCH", {
+        entryType: "water",
+        waterAmountMl: 500,
+      }),
+      { params: Promise.resolve({ entryId }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: entryId, userId: "user-a" },
+      {
+        $set: {
+          entryType: "water",
+          waterAmountMl: 500,
+          mealType: null,
+          items: [],
+          calories: null,
+          caloriesSource: "unknown",
+        },
+      },
       { new: true, runValidators: true }
     );
   });
