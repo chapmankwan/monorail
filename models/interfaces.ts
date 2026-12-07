@@ -53,6 +53,24 @@ export interface Collection {
   order: number;
 }
 
+export interface FoodLogItem {
+  name: string;
+  quantity?: string;
+}
+
+export interface FoodLogEntry {
+  _id: string;
+  userId: string;
+  date: Date;
+  mealType: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  items: FoodLogItem[];
+  calories?: number;
+  caloriesSource: "manual" | "estimated" | "unknown";
+  notes?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface DailyTaskTemplate {
   _id: Types.ObjectId;
   userId: Types.ObjectId;

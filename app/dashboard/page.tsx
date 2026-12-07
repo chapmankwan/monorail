@@ -12,6 +12,7 @@ import {
 } from "@/app/components";
 import { DashboardSkeleton } from "./components/dashboard-skeleton";
 import { QuickTasksCard } from "@/app/components/quick-tasks-card";
+import FoodLog from "@/app/components/food-log";
 
 import type { DailyListResult } from "@/lib/services/daily.service";
 import type { StreakResult } from "@/lib/services/streak.service";
@@ -150,6 +151,7 @@ export default function DashboardPage() {
           />
           <HeatmapCard heatmapData={heatmapData} />
           <OverdueCard tasks={overdue} />
+          <FoodLog showHistoryLink />
         </div>
 
         {/* Right column */}

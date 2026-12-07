@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 import CollectionSchema from "./Collection";
+import FoodLogEntrySchema from "./FoodLogEntry";
 import DailySchema from "./daily/Daily";
 import DailyTaskSchema from "./daily/DailyTask";
 import DailyTaskTemplateSchema from "./daily/DailyTaskTemplate";
@@ -12,6 +13,10 @@ import UserSchema from "./User";
 export const Collection =
   mongoose.models.Collection ||
   mongoose.model("Collection", CollectionSchema);
+
+export const FoodLogEntry =
+  mongoose.models.FoodLogEntry ||
+  mongoose.model("FoodLogEntry", FoodLogEntrySchema);
 
 export const Daily = 
   mongoose.models.Daily || 
