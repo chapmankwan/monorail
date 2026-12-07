@@ -13,7 +13,7 @@ interface FoodLogProps {
   showHistoryLink?: boolean;
 }
 
-const mealTypes: FoodLogEntry["mealType"][] = [
+const mealTypes: NonNullable<FoodLogEntry["mealType"]>[] = [
   "Breakfast",
   "Lunch",
   "Dinner",
@@ -32,9 +32,11 @@ export default function FoodLog({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [date, setDate] = useState("");
-  const [mealType, setMealType] = useState<FoodLogEntry["mealType"]>("Breakfast");
+  const [entryType, setEntryType] = useState<FoodLogEntry["entryType"]>("meal");
+  const [mealType, setMealType] = useState<NonNullable<FoodLogEntry["mealType"]>>("Breakfast");
   const [itemsInput, setItemsInput] = useState("");
   const [caloriesInput, setCaloriesInput] = useState("");
+  const [waterAmountInput, setWaterAmountInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
   const isEditing = editingEntryId !== null;
 
@@ -70,15 +72,18 @@ export default function FoodLog({
 
   function resetForm() {
     setDate(selectedDate);
+    setEntryType("meal");
     setMealType("Breakfast");
     setItemsInput("");
     setCaloriesInput("");
+    setWaterAmountInput("");
     setNotesInput("");
     setEditingEntryId(null);
   }
 
-  function openAddForm() {
+  function openAddForm(type: FoodLogEntry["entryType"]) {
     resetForm();
+    setEntryType(type);
     setFormOpen(true);
   }
 
@@ -90,9 +95,11 @@ export default function FoodLog({
   function editEntry(entry: FoodLogEntry) {
     setEditingEntryId(entry._id);
     setDate(new Date(entry.date).toISOString().slice(0, 10));
-    setMealType(entry.mealType);
+    setEntryType(entry.entryType);
+    setMealType(entry.mealType ?? "Breakfast");
     setItemsInput(entry.items.map(item => item.name).join("\n"));
-    setCaloriesInput(entry.calories === null ? "" : String(entry.calories));
+    setCaloriesInput(entry.calories == null ? "" : String(entry.calories));
+    setWaterAmountInput(entry.waterAmountMl == null ? "" : String(entry.waterAmountMl));
     setNotesInput(entry.notes ?? "");
     setFormOpen(true);
   }
@@ -100,28 +107,47 @@ export default function FoodLog({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const originalItems =
-      entries.find(entry => entry._id === editingEntryId)?.items ?? [];
-    const items = itemsInput
-      .split("\n")
-      .map(name => name.trim())
-      .filter(Boolean)
-      .map(name => {
-        const existingItem = originalItems.find(item => item.name === name);
-        return existingItem?.quantity
-          ? { name, quantity: existingItem.quantity }
-          : { name };
-      });
+    let body: Record<string, unknown>;
+    if (entryType === "water") {
+      const waterAmountMl = Number(waterAmountInput);
+      if (!Number.isInteger(waterAmountMl) || waterAmountMl < 1) {
+        toast.error("Water amount must be a positive whole number of milliliters");
+        return;
+      }
+      body = { entryType, date, waterAmountMl, notes: notesInput.trim() };
+    } else {
+      const originalItems =
+        entries.find(entry => entry._id === editingEntryId)?.items ?? [];
+      const items = itemsInput
+        .split("\n")
+        .map(name => name.trim())
+        .filter(Boolean)
+        .map(name => {
+          const existingItem = originalItems.find(item => item.name === name);
+          return existingItem?.quantity
+            ? { name, quantity: existingItem.quantity }
+            : { name };
+        });
 
-    if (items.length === 0) {
-      toast.error("Add at least one food item");
-      return;
-    }
+      if (items.length === 0) {
+        toast.error("Add at least one food item");
+        return;
+      }
 
-    const calories = caloriesInput.trim() === "" ? null : Number(caloriesInput);
-    if (calories !== null && (!Number.isFinite(calories) || calories < 0)) {
-      toast.error("Calories must be a non-negative number");
-      return;
+      const calories = caloriesInput.trim() === "" ? null : Number(caloriesInput);
+      if (calories !== null && (!Number.isFinite(calories) || calories < 0)) {
+        toast.error("Calories must be a non-negative number");
+        return;
+      }
+
+      body = {
+        entryType,
+        date,
+        mealType,
+        items,
+        calories,
+        notes: notesInput.trim(),
+      };
     }
 
     setSaving(true);
@@ -131,13 +157,7 @@ export default function FoodLog({
         {
           method: isEditing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            date,
-            mealType,
-            items,
-            calories,
-            notes: notesInput.trim(),
-          }),
+          body: JSON.stringify(body),
         }
       );
 
@@ -209,14 +229,33 @@ export default function FoodLog({
               Full log
             </Link>
           )}
-          <button
-            type="button"
-            disabled={saving}
-            onClick={formOpen ? cancelForm : openAddForm}
-            className="text-xs text-mint-500 hover:underline underline-offset-2 cursor-pointer disabled:opacity-50"
-          >
-            {formOpen ? "Cancel" : "Add entry"}
-          </button>
+          {formOpen ? (
+            <button
+              type="button"
+              disabled={saving}
+              className="text-xs text-mint-500 hover:underline underline-offset-2 cursor-pointer disabled:opacity-50"
+              onClick={cancelForm}
+            >
+              Cancel
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => openAddForm("meal")}
+                className="text-xs text-mint-500 hover:underline underline-offset-2 cursor-pointer"
+              >
+                Add meal
+              </button>
+              <button
+                type="button"
+                onClick={() => openAddForm("water")}
+                className="text-xs text-mint-500 hover:underline underline-offset-2 cursor-pointer"
+              >
+                Log water
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -279,41 +318,59 @@ export default function FoodLog({
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-xs text-mono-300">
-            Meal
-            <select
-              value={mealType}
-              onChange={event => setMealType(event.target.value as FoodLogEntry["mealType"])}
-              className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100"
-            >
-              {mealTypes.map(type => <option key={type}>{type}</option>)}
-            </select>
-          </label>
+          {entryType === "water" ? (
+            <label className="flex flex-col gap-1 text-xs text-mono-300">
+              Amount <span className="text-mono-500">Milliliters</span>
+              <input
+                type="number"
+                required
+                min="1"
+                step="1"
+                value={waterAmountInput}
+                onChange={event => setWaterAmountInput(event.target.value)}
+                placeholder="250"
+                className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100 placeholder:text-mono-500"
+              />
+            </label>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1 text-xs text-mono-300">
+                Meal
+                <select
+                  value={mealType}
+                  onChange={event => setMealType(event.target.value as NonNullable<FoodLogEntry["mealType"]>)}
+                  className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100"
+                >
+                  {mealTypes.map(type => <option key={type}>{type}</option>)}
+                </select>
+              </label>
 
-          <label className="flex flex-col gap-1 text-xs text-mono-300">
-            Food items <span className="text-mono-500">One item per line</span>
-            <textarea
-              required
-              rows={3}
-              value={itemsInput}
-              onChange={event => setItemsInput(event.target.value)}
-              placeholder={"Oatmeal\nBanana"}
-              className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100 placeholder:text-mono-500"
-            />
-          </label>
+              <label className="flex flex-col gap-1 text-xs text-mono-300">
+                Food items <span className="text-mono-500">One item per line</span>
+                <textarea
+                  required
+                  rows={3}
+                  value={itemsInput}
+                  onChange={event => setItemsInput(event.target.value)}
+                  placeholder={"Oatmeal\nBanana"}
+                  className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100 placeholder:text-mono-500"
+                />
+              </label>
 
-          <label className="flex flex-col gap-1 text-xs text-mono-300">
-            Calories <span className="text-mono-500">Optional; leave blank if unknown</span>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              value={caloriesInput}
-              onChange={event => setCaloriesInput(event.target.value)}
-              placeholder="Calories"
-              className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100 placeholder:text-mono-500"
-            />
-          </label>
+              <label className="flex flex-col gap-1 text-xs text-mono-300">
+                Calories <span className="text-mono-500">Optional; leave blank if unknown</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={caloriesInput}
+                  onChange={event => setCaloriesInput(event.target.value)}
+                  placeholder="Calories"
+                  className="rounded border border-mono-500 bg-mono-700 px-2 py-1.5 text-sm text-mono-100 placeholder:text-mono-500"
+                />
+              </label>
+            </>
+          )}
 
           <label className="flex flex-col gap-1 text-xs text-mono-300">
             Notes <span className="text-mono-500">Optional</span>
@@ -330,7 +387,13 @@ export default function FoodLog({
             disabled={saving}
             className="self-end rounded bg-mint-700 px-3 py-1.5 text-sm text-white hover:bg-mint-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {saving ? "Saving..." : isEditing ? "Update entry" : "Save entry"}
+            {saving
+              ? "Saving..."
+              : isEditing
+                ? "Update entry"
+                : entryType === "water"
+                  ? "Log water"
+                  : "Save meal"}
           </button>
         </form>
       )}
@@ -344,7 +407,9 @@ export default function FoodLog({
       ) : (
         <div className="flex flex-col gap-4">
           {mealTypes.map(type => {
-            const mealEntries = entries.filter(entry => entry.mealType === type);
+            const mealEntries = entries.filter(
+              entry => entry.entryType === "meal" && entry.mealType === type
+            );
             if (mealEntries.length === 0) return null;
 
             return (
@@ -366,6 +431,36 @@ export default function FoodLog({
               </section>
             );
           })}
+          <section className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-medium uppercase tracking-wide text-mono-400">
+                Water
+              </h3>
+              <span className="text-xs text-mono-300">
+                {entries
+                  .filter(entry => entry.entryType === "water")
+                  .reduce((total, entry) => total + (entry.waterAmountMl ?? 0), 0)}{" "}
+                mL
+              </span>
+            </div>
+            {entries.filter(entry => entry.entryType === "water").length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {entries
+                  .filter(entry => entry.entryType === "water")
+                  .map(entry => (
+                    <FoodLogCard
+                      key={entry._id}
+                      entry={entry}
+                      onEdit={() => editEntry(entry)}
+                      onDelete={() => deleteEntry(entry)}
+                      deleting={deletingId === entry._id}
+                    />
+                  ))}
+              </div>
+            ) : (
+              <p className="text-sm text-mono-500">No water logged for this day.</p>
+            )}
+          </section>
         </div>
       )}
     </div>

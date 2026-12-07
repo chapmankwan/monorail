@@ -28,7 +28,57 @@ export async function PATCH(
     const body = await req.json() as Record<string, unknown>;
     const update: Record<string, unknown> = {};
 
+    if (body.entryType !== undefined) {
+      if (body.entryType !== "meal" && body.entryType !== "water") {
+        return NextResponse.json({ error: "entryType must be meal or water" }, { status: 400 });
+      }
+
+      if (body.entryType === "water") {
+        if (
+          typeof body.waterAmountMl !== "number" ||
+          !Number.isInteger(body.waterAmountMl) ||
+          body.waterAmountMl < 1
+        ) {
+          return NextResponse.json(
+            { error: "waterAmountMl must be a positive whole number" },
+            { status: 400 }
+          );
+        }
+        if (body.calories !== undefined && body.calories !== null) {
+          return NextResponse.json({ error: "water entries cannot have calories" }, { status: 400 });
+        }
+        if (body.caloriesSource !== undefined && body.caloriesSource !== "unknown") {
+          return NextResponse.json({ error: "water entries must use unknown caloriesSource" }, { status: 400 });
+        }
+        if (body.mealType !== undefined || body.items !== undefined) {
+          return NextResponse.json({ error: "water entries cannot contain meal fields" }, { status: 400 });
+        }
+
+        update.entryType = "water";
+        update.waterAmountMl = body.waterAmountMl;
+        update.mealType = null;
+        update.items = [];
+        update.calories = null;
+        update.caloriesSource = "unknown";
+      } else {
+        if (body.waterAmountMl !== undefined) {
+          return NextResponse.json({ error: "meal entries cannot have a water amount" }, { status: 400 });
+        }
+        const validationError = validateMealEntryBody(body);
+        if (validationError) {
+          return NextResponse.json({ error: validationError }, { status: 400 });
+        }
+        update.entryType = "meal";
+        update.waterAmountMl = null;
+      }
+    } else if (body.waterAmountMl !== undefined) {
+      return NextResponse.json({ error: "entryType is required for water amounts" }, { status: 400 });
+    }
+
     if (body.mealType !== undefined) {
+      if (body.entryType === "water") {
+        return NextResponse.json({ error: "water entries cannot have a mealType" }, { status: 400 });
+      }
       if (!mealTypes.includes(body.mealType as (typeof mealTypes)[number])) {
         return NextResponse.json({ error: "Invalid mealType" }, { status: 400 });
       }
@@ -46,7 +96,7 @@ export async function PATCH(
       update.date = date;
     }
 
-    if (body.items !== undefined) {
+    if (body.items !== undefined && body.entryType !== "water") {
       if (!Array.isArray(body.items) || body.items.length === 0) {
         return NextResponse.json({ error: "items must contain at least one food item" }, { status: 400 });
       }
@@ -77,7 +127,7 @@ export async function PATCH(
       update.items = items;
     }
 
-    if (body.calories !== undefined) {
+    if (body.calories !== undefined && body.entryType !== "water") {
       if (
         body.calories !== null &&
         (typeof body.calories !== "number" ||
@@ -93,7 +143,7 @@ export async function PATCH(
           : (body.caloriesSource ?? "manual");
     }
 
-    if (body.caloriesSource !== undefined) {
+    if (body.caloriesSource !== undefined && body.entryType !== "water") {
       if (!["manual", "estimated", "unknown"].includes(body.caloriesSource as string)) {
         return NextResponse.json({ error: "Invalid caloriesSource" }, { status: 400 });
       }
@@ -123,6 +173,41 @@ export async function PATCH(
     console.error("Error in PATCH /api/food-log/[entryId]:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }
+}
+
+function validateMealEntryBody(body: Record<string, unknown>) {
+  if (!mealTypes.includes(body.mealType as (typeof mealTypes)[number])) {
+    return "mealType must be Breakfast, Lunch, Dinner, or Snack";
+  }
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    return "items must contain at least one food item";
+  }
+  for (const item of body.items) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      typeof (item as { name?: unknown }).name !== "string" ||
+      !(item as { name: string }).name.trim()
+    ) {
+      return "each item must have a name";
+    }
+  }
+  if (
+    body.calories !== undefined &&
+    body.calories !== null &&
+    (typeof body.calories !== "number" ||
+      !Number.isFinite(body.calories) ||
+      body.calories < 0)
+  ) {
+    return "calories must be a non-negative number";
+  }
+  if (
+    body.caloriesSource !== undefined &&
+    !["manual", "estimated", "unknown"].includes(body.caloriesSource as string)
+  ) {
+    return "caloriesSource must be manual, estimated, or unknown";
+  }
+  return null;
 }
 
 export async function DELETE(

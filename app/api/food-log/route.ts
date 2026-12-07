@@ -10,6 +10,37 @@ import { NextRequest, NextResponse } from "next/server";
 const mealTypes = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
 
 function validateEntryBody(body: Record<string, unknown>) {
+  const entryType = body.entryType ?? "meal";
+  if (entryType !== "meal" && entryType !== "water") {
+    return "entryType must be meal or water";
+  }
+
+  if (entryType === "water") {
+    if (
+      typeof body.waterAmountMl !== "number" ||
+      !Number.isInteger(body.waterAmountMl) ||
+      body.waterAmountMl < 1
+    ) {
+      return "waterAmountMl must be a positive whole number";
+    }
+
+    if (body.calories !== undefined && body.calories !== null) {
+      return "water entries cannot have calories";
+    }
+    if (body.caloriesSource !== undefined && body.caloriesSource !== "unknown") {
+      return "water entries must use unknown caloriesSource";
+    }
+    if (body.mealType !== undefined || body.items !== undefined) {
+      return "water entries cannot contain meal fields";
+    }
+
+    return null;
+  }
+
+  if (body.waterAmountMl !== undefined) {
+    return "meal entries cannot have a water amount";
+  }
+
   if (!mealTypes.includes(body.mealType as (typeof mealTypes)[number])) {
     return "mealType must be Breakfast, Lunch, Dinner, or Snack";
   }
@@ -76,7 +107,10 @@ export async function GET(req: NextRequest) {
       .sort({ date: -1, createdAt: -1 })
       .lean();
 
-    return NextResponse.json(entries, { status: 200 });
+    return NextResponse.json(
+      entries.map((entry) => ({ ...entry, entryType: entry.entryType ?? "meal" })),
+      { status: 200 }
+    );
   } catch (error) {
     console.error("Error in GET /api/food-log:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
@@ -104,34 +138,41 @@ export async function POST(req: NextRequest) {
     await connectToDatabase();
 
     const itemInput = body.items as Array<{ name: string; quantity?: unknown }>;
-    const items = itemInput.map((item) => ({
-      name: item.name.trim(),
-      quantity:
-        typeof item.quantity === "string" && item.quantity.trim()
-          ? item.quantity.trim()
-          : null,
-    }));
-
-    const calories = body.calories === undefined || body.calories === null
-      ? null
-      : body.calories as number;
-    const caloriesSource =
-      calories === null
-        ? "unknown"
-        : (body.caloriesSource as "manual" | "estimated") ?? "manual";
-
-    const entry = await FoodLogEntry.create({
-      userId: session.user.id,
-      date,
-      mealType: body.mealType,
-      items,
-      calories,
-      caloriesSource,
-      notes:
-        typeof body.notes === "string" && body.notes.trim()
-          ? body.notes.trim()
-          : null,
-    });
+    const notes =
+      typeof body.notes === "string" && body.notes.trim()
+        ? body.notes.trim()
+        : null;
+    const entryType = body.entryType ?? "meal";
+    const entry = entryType === "water"
+      ? await FoodLogEntry.create({
+          userId: session.user.id,
+          date,
+          entryType,
+          waterAmountMl: body.waterAmountMl,
+          items: [],
+          calories: null,
+          caloriesSource: "unknown",
+          notes,
+        })
+      : await FoodLogEntry.create({
+          userId: session.user.id,
+          date,
+          entryType,
+          mealType: body.mealType,
+          items: itemInput.map((item) => ({
+            name: item.name.trim(),
+            quantity:
+              typeof item.quantity === "string" && item.quantity.trim()
+                ? item.quantity.trim()
+                : null,
+          })),
+          calories: body.calories ?? null,
+          caloriesSource:
+            body.calories == null
+              ? "unknown"
+              : (body.caloriesSource as "manual" | "estimated") ?? "manual",
+          notes,
+        });
 
     return NextResponse.json(entry, { status: 201 });
   } catch (error) {
