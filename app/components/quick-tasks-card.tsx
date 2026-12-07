@@ -154,34 +154,31 @@ export function QuickTasksCard({ listId, initialTasks }: QuickTasksCardProps) {
         }
       </div>
 
-      {/* Incomplete tasks */}
-      {incompleteTasks.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {incompleteTasks.map(task => (
-            <TaskRow
-              key={task._id}
-              task={task}
-              onToggle={handleToggle}
-              onDelete={handleDelete}
-            />
-          ))}
-        </ul>
-      )}
+      <div className="max-h-80 overflow-y-auto overscroll-contain pr-1">
+        {incompleteTasks.length > 0 && (
+          <ul className="flex flex-col gap-1">
+            {incompleteTasks.map(task => (
+              <TaskRow
+                key={task._id}
+                task={task}
+                onToggle={handleToggle}
+                onDelete={handleDelete}
+              />
+            ))}
+          </ul>
+        )}
 
-      {/* Empty state — only when no incomplete tasks and input not open */}
-      {incompleteTasks.length === 0 && !inputOpen && (
-        <p className="text-sm text-mono-400 dark:text-mono-500">
-          No tasks for today yet.
-        </p>
-      )}
+        {incompleteTasks.length === 0 && !inputOpen && (
+          <p className="text-sm text-mono-400 dark:text-mono-500">
+            No tasks for today yet.
+          </p>
+        )}
 
-      
-
-      {/* Completed tasks */}
-      {completedTasks.length > 0 && (
-        <>
+        {completedTasks.length > 0 && (
           <div className="border-t border-mono-100 dark:border-mono-800 pt-3 mt-1">
-            <p className="text-xs text-mono-400 dark:text-mono-500 mb-2">Completed</p>
+            <p className="text-xs text-mono-400 dark:text-mono-500 mb-2">
+              Completed
+            </p>
             <ul className="flex flex-col gap-1">
               {completedTasks.map(task => (
                 <TaskRow
@@ -193,8 +190,8 @@ export function QuickTasksCard({ listId, initialTasks }: QuickTasksCardProps) {
               ))}
             </ul>
           </div>
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }
