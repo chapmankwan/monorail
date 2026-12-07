@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { ChevronDownIcon } from "@heroicons/react/24/outline";
 
 import { FoodLogCard } from "@/app/components/food-log-card";
 import {
@@ -44,6 +45,7 @@ export default function FoodLog({
   const [caloriesInput, setCaloriesInput] = useState("");
   const [waterAmountInput, setWaterAmountInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
+  const [isCollapsed, setIsCollapsed] = useState(true);
   const isEditing = editingEntryId !== null;
   const mealEntries = entries.filter(entry => entry.entryType === "meal");
   const waterEntries = entries.filter(entry => entry.entryType === "water");
@@ -265,9 +267,22 @@ export default function FoodLog({
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className={`font-semibold text-mono-100 ${compact ? "text-sm" : "text-lg"}`}>
-            {compact ? "Food & Water" : "Daily entries"}
-          </p>
+          {compact ? ( // this is used in the dashboard, so we can collapse it to save space
+            <button
+              type="button"
+              aria-expanded={!isCollapsed}
+              onClick={() => setIsCollapsed(collapsed => !collapsed)}
+              className="flex items-center gap-1 text-left font-semibold text-sm text-mono-100"
+            >
+              Food &amp; Water
+              <ChevronDownIcon
+                aria-hidden="true"
+                className={`size-4 transition-transform ${isCollapsed ? "" : "rotate-180"}`}
+              />
+            </button>
+          ) : (
+            <p className="font-semibold text-lg text-mono-100">Daily entries</p>
+          )}
           <p className="mt-0.5 text-xs text-mono-400">
             {selectedDate ? dateLabel : "Loading day"}
             {compact ? " · Daily overview" : ""}
@@ -296,7 +311,7 @@ export default function FoodLog({
       </header>
 
       {showDayNavigation && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-mono-600/60 bg-mono-800/50 p-2">
+        <div className={`${compact && isCollapsed ? "hidden" : "flex"} items-center justify-between gap-3 rounded-xl border border-mono-600/60 bg-mono-800/50 p-2`}>
           <button
             type="button"
             aria-label="Previous day"
@@ -336,7 +351,7 @@ export default function FoodLog({
         </div>
       )}
 
-      <section className="grid grid-cols-2 gap-3">
+      <section className="grid grid-cols-2 gap-3" aria-label="Daily summary">
         <div className="rounded-xl border border-mono-600/60 bg-mono-800/60 p-4">
           <p className="text-[11px] font-medium uppercase tracking-wide text-mono-400">
             Known calories
@@ -366,7 +381,7 @@ export default function FoodLog({
       </section>
 
       {compact ? (
-        <section className="flex flex-col gap-2">
+        <section className={`${isCollapsed ? "hidden" : "flex"} flex-col gap-2`} aria-label="Recent entries">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-medium uppercase tracking-wide text-mono-400">
               Recent entries
